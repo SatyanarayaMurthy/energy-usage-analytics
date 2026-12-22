@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Analytics report</title>
+<style>
+:root{--ink:#182c3c;--muted:#617281;--line:#dce4e7;--paper:#fff;--accent:#0e766e;--bg:#f3f6f5}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}header{background:#153747;color:white;padding:28px max(24px,calc((100vw - 1180px)/2)) 32px}header p{margin:6px 0;color:#c9e3e4}h1{font-size:clamp(24px,4vw,36px);line-height:1.15;margin:0 0 9px}main{max-width:1180px;margin:auto;padding:24px}h2{font-size:19px;margin:0 0 14px}h3{font-size:15px;margin:0 0 15px}.meta{background:#e2edeb;border-left:4px solid var(--accent);padding:12px 16px;margin:0 0 20px;overflow-wrap:anywhere}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:24px}.metric,.panel{border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:17px;min-width:0}.metric strong{display:block;font-size:25px;line-height:1.2;overflow-wrap:anywhere}.metric span{display:block;color:var(--muted);margin-bottom:8px}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px;margin-bottom:20px}.chart{height:235px;width:100%;display:block}.panel{margin-bottom:14px}.charts .panel{margin:0}ul{padding-left:20px;margin-bottom:0}li{margin:7px 0}label{font-weight:600}select,input,button{font:inherit;border:1px solid #aabbbf;border-radius:7px;padding:9px 10px;background:#fff;color:var(--ink)}button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #63b8af;outline-offset:2px}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.controls input{flex:1;min-width:180px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:9px 12px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{background:#eaf0f0;position:sticky;top:0}tbody tr:nth-child(even){background:#f8faf9}.scroll{overflow:auto;max-height:450px}small{color:var(--muted)}footer{color:var(--muted);padding:8px 0 20px}
+</style>
+<header><h1 id="title"></h1><p id="subtitle"></p></header><main>
+<div class="meta" id="source"></div><section class="cards" id="cards"></section>
+<h2>Performance overview</h2><div class="charts" id="charts"></div>
+<section class="panel"><h2>Findings and recommended next steps</h2><ul id="insights"></ul></section>
+<section class="panel"><h2>Explore the analysis tables</h2><div class="controls"><label for="dataset">Table</label><select id="dataset"></select><input id="filter" type="search" placeholder="Search all columns" aria-label="Search all columns"><button id="download">Export visible rows</button></div><small id="count"></small><div class="scroll"><table><thead></thead><tbody></tbody></table></div></section>
+<footer>Reproducible analysis · generated locally from the project pipeline</footer></main>
+<script type="application/json" id="payload">__PAYLOAD__</script>
+<script>
+const d=JSON.parse(document.getElementById('payload').textContent);
+const $=id=>document.getElementById(id), elem=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+const val=v=>v==null?'—':typeof v==='number'?new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(v):String(v);
+$('title').textContent=d.title;$('subtitle').textContent=d.subtitle;document.title=d.title;$('source').textContent='Data provenance: '+d.source;
+Object.entries(d.cards).forEach(([k,v])=>{const e=elem('div',undefined,'metric');e.append(elem('span',k),elem('strong',val(v)));$('cards').append(e)});
+d.insights.forEach(s=>$('insights').append(elem('li',s)));
+function plot(c){
+ const t=d.tables[c.table],xi=t.columns.indexOf(c.x),yi=t.columns.indexOf(c.y);
+ let points=t.rows.filter(r=>r[yi]!==null&&Number.isFinite(Number(r[yi]))).slice(0,30).map(r=>[String(r[xi]),Number(r[yi])]);
+ const p=elem('section',undefined,'panel');p.append(elem('h3',c.title));$('charts').append(p);
+ if(!points.length){p.append(elem('p','No data available'));return}
+ const ns='http://www.w3.org/2000/svg';const s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 440 235');s.setAttribute('class','chart');s.setAttribute('role','img');s.setAttribute('aria-label',c.title);
+ const draw=(tag,attrs,content)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(content!==undefined)e.textContent=content;s.append(e);return e};
+ const low=Math.min(0,...points.map(z=>z[1])),high=Math.max(0,...points.map(z=>z[1]))||1,range=high-low||1;
+ const y=v=>185-(v-low)/range*153;const step=384/points.length;const x=i=>48+step*(i+.5);
+ for(let i=0;i<=4;i++){let v=low+range*i/4;draw('line',{x1:48,x2:432,y1:y(v),y2:y(v),stroke:'#dce4e7'});draw('text',{x:42,y:y(v)+3,'text-anchor':'end','font-size':10,fill:'#617281'},new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(v));}
+ if(c.kind==='line'){draw('polyline',{points:points.map((z,i)=>x(i)+','+y(z[1])).join(' '),fill:'none',stroke:'#0e766e','stroke-width':2.5});}
+ points.forEach((z,i)=>{let e;if(c.kind==='line'){e=draw('circle',{cx:x(i),cy:y(z[1]),r:3,fill:'#0e766e'})}else{e=draw('rect',{x:x(i)-step*.32,y:Math.min(y(0),y(z[1])),width:step*.64,height:Math.max(1,Math.abs(y(0)-y(z[1]))),fill:'#238c82',rx:2})}
+ const tip=document.createElementNS(ns,'title');tip.textContent=z[0]+': '+val(z[1]);e.append(tip);
+ if(i%Math.max(1,Math.ceil(points.length/7))===0)draw('text',{x:x(i),y:198,transform:'rotate(38 '+x(i)+' 198)','font-size':9,fill:'#617281'},z[0].slice(0,15));});
+ p.append(s);
+}
+d.charts.forEach(plot);Object.keys(d.tables).forEach(k=>{let o=elem('option',k.replaceAll('_',' '));o.value=k;$('dataset').append(o)});
+let current=[];
+function show(){const t=d.tables[$('dataset').value];if(!t)return;let q=$('filter').value.toLowerCase();current=t.rows.filter(r=>r.some(v=>String(v??'').toLowerCase().includes(q)));const head=document.querySelector('thead'),body=document.querySelector('tbody');head.replaceChildren();body.replaceChildren();let tr=elem('tr');t.columns.forEach(c=>{let th=elem('th',c);th.scope='col';tr.append(th)});head.append(tr);current.forEach(r=>{let x=elem('tr');r.forEach(v=>x.append(elem('td',val(v))));body.append(x)});$('count').textContent=current.length+' visible rows | '+t.count+' total rows (preview up to 500; complete CSV in output directory)';}
+$('dataset').onchange=()=>{$('filter').value='';show()};$('filter').oninput=show;$('download').onclick=()=>{const t=d.tables[$('dataset').value];let escape=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};let csv=[t.columns,...current].map(r=>r.map(escape).join(',')).join('\r\n');let link=elem('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.download=$('dataset').value+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};show();
+</script></html>
